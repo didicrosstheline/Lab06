@@ -88,7 +88,7 @@ bool add_interactive_library(Library* lib) {
 
 void print_library(const Library* lib) {
 	
-	if (lib->books == nullptr) {
+	if (lib == nullptr) {
 		printf("Invalid library!\n"); return;
 	}
 	
@@ -391,7 +391,7 @@ bool edit_interactive_library(Library* lib) {
 
 	case 3:
 		int year;
-		if (!input_int("New publication year: ", &year) || year <= 0 || year > 2026) {
+		if (!input_int("New publication year: ", &year) || year < 0 || year > 2026) {
 			printf("Invalid year.\n");
 			return false;
 		}
@@ -515,21 +515,15 @@ bool sort_interactive_library(Library* lib) {
 }
 
 static bool read_file_line(FILE* file, char* buffer, size_t capacity) {
-	if (fgets(buffer, static_cast<int>(capacity), file) == nullptr) {
-		return false;
-	}
+	char format[32];
+	snprintf(format, sizeof(format), " %%%zu[^\r\n]", capacity - 1);
+	if (fscanf(file, format, buffer) != 1) return false;
 
-	size_t len = strlen(buffer);
-
-	if (len > 0 && buffer[len - 1] != '\n' && !feof(file)) {
-		return false;
+	char end = '\n';
+	if (fscanf(file, "%c", &end) == 1 && end == '\r') {
+		if (fscanf(file, "%c", &end) != 1) end = '\n';
 	}
-
-	while (len > 0 && (buffer[len - 1] == '\n' || buffer[len - 1] == '\r')) {
-		buffer[len - 1] = '\0';
-		len--;
-	}
-	return len > 0;
+	return end == '\n';
 }
 
 bool save_library_to_file(const Library* lib, const char* filename) {
@@ -552,8 +546,9 @@ bool save_library_to_file(const Library* lib, const char* filename) {
 		fprintf(file, "%s\n", b->description);
 	}
 
-	fclose(file);
-	return true;
+	bool ok = !ferror(file);
+	if (fclose(file) != 0) ok = false;
+	return ok;
 }
 
 
@@ -676,7 +671,7 @@ bool load_interactive_library(Library* lib) {
 }
 
 bool find_book_after_year(Library* lib) {
-	if (lib == nullptr || lib->books == nullptr) {
+	if (lib == nullptr) {
 		printf("Invalid library!\n"); return false;
 	}
 	if (lib->size == 0) {
